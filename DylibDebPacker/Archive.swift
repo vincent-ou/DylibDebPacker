@@ -199,7 +199,7 @@ enum TarArchive {
             let name = ascii(block, 0, 100)
             let prefix = ascii(block, 345, 155)
             var fullName = [prefix, name].filter { !$0.isEmpty }.joined(separator: "/")
-            if let pendingName { fullName = pendingName; pendingName = nil }
+            if let pending = pendingName { fullName = pending; pendingName = nil }
             let size = Int(octal(block, 124, 12))
             let typeflag = block[156]
             offset += 512
