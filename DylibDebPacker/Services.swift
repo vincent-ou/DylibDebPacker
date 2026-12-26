@@ -129,7 +129,7 @@ final class LibraryStore: ObservableObject {
         Task {
             await runBusy("保存插件") {
                 for item in items {
-                    try self.addDylibData(item.data, fileName: item.name, source: deb.displayName, filter: item.filter)
+                    try self.addDylibData(item.data, fileName: item.name, source: deb.displayName, filter: item.filter, plistData: item.plistData)
                 }
                 self.save()
                 self.showStatus("已保存 \(items.count) 个插件")
@@ -253,11 +253,47 @@ final class LibraryStore: ObservableObject {
             if let url = try? documentsURL().appendingPathComponent(plugin.relativePath) {
                 try? fileManager.removeItem(at: url)
             }
+            if let plistPath = plugin.plistRelativePath,
+               let url = try? documentsURL().appendingPathComponent(plistPath) {
+                try? fileManager.removeItem(at: url)
+            }
         }
         selectedPluginIDs.subtract(ids)
         plugins.removeAll { ids.contains($0.id) }
         save()
         showStatus("已删除 \(deleting.count) 个插件")
+    }
+
+    func exportURLs(for plugin: PluginFile, includePlist: Bool) -> [URL] {
+        do {
+            let dir = fileManager.temporaryDirectory.appendingPathComponent("Export", isDirectory: true)
+            try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+            let src = try documentsURL().appendingPathComponent(plugin.relativePath)
+            let dst = dir.appendingPathComponent(plugin.fileName)
+            try? fileManager.removeItem(at: dst)
+            try fileManager.copyItem(at: src, to: dst)
+            var urls = [dst]
+            if includePlist {
+                let plistName = plugin.debName + ".plist"
+                let plistDst = dir.appendingPathComponent(plistName)
+                try? fileManager.removeItem(at: plistDst)
+                if let plistPath = plugin.plistRelativePath,
+                   let plistSrc = try? documentsURL().appendingPathComponent(plistPath),
+                   fileManager.fileExists(atPath: plistSrc.path) {
+                    try fileManager.copyItem(at: plistSrc, to: plistDst)
+                    urls.append(plistDst)
+                } else if !plugin.filterValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                    let key = plugin.filterKind == .bundle ? "Bundles" : "Executables"
+                    let text = "{ Filter = { \(key) = ( \"\(plugin.filterValue)\" ); }; }\n"
+                    try Data(text.utf8).write(to: plistDst, options: .atomic)
+                    urls.append(plistDst)
+                }
+            }
+            return urls
+        } catch {
+            showStatus("导出失败：\(error.localizedDescription)", duration: 4)
+            return []
+        }
     }
 
     func update(plugin: PluginFile) {
@@ -297,13 +333,19 @@ final class LibraryStore: ObservableObject {
         _ data: Data,
         fileName: String,
         source: String,
-        filter: InjectionFilter? = nil
+        filter: InjectionFilter? = nil,
+        plistData: Data? = nil
     ) throws {
         let cleanName = fileName.hasSuffix(".dylib") ? fileName.sanitizedFileComponent : "\(fileName).dylib".sanitizedFileComponent
         let unique = uniqueFileName(cleanName, in: try pluginsURL())
         let destination = try pluginsURL().appendingPathComponent(unique)
         try data.write(to: destination, options: .atomic)
         var plugin = PluginFile(displayName: String(unique.dropLast(6)), fileName: unique, relativePath: "Plugins/\(unique)", source: source)
+        if let plistData {
+            let plistName = uniqueFileName(String(unique.dropLast(6)) + ".plist", in: try pluginsURL())
+            try plistData.write(to: try pluginsURL().appendingPathComponent(plistName), options: .atomic)
+            plugin.plistRelativePath = "Plugins/\(plistName)"
+        }
         inferFilter(for: &plugin)
         if let filter, !filter.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             plugin.filterKind = filter.kind
