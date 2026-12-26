@@ -18,6 +18,7 @@ struct ExtractedDylib: Identifiable {
     let name: String
     let data: Data
     let filter: InjectionFilter?
+    var plistData: Data? = nil
 
     var id: String { name }
 }
@@ -32,6 +33,7 @@ struct PluginFile: Identifiable, Codable, Hashable {
     var displayName: String
     var fileName: String
     var relativePath: String
+    var plistRelativePath: String? = nil
     var source: String
     var filterKind: FilterKind = .bundle
     var filterValue: String = ""
