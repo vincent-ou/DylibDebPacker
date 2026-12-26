@@ -16,6 +16,8 @@
 		111111111111111111111107 /* libz.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 111111111111111111111012 /* libz.tbd */; };
 		111111111111111111111108 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 111111111111111111111013 /* Assets.xcassets */; };
 		111111111111111111111109 /* Bzip2Shim.c in Sources */ = {isa = PBXBuildFile; fileRef = 111111111111111111111014 /* Bzip2Shim.c */; };
+		111111111111111111111111 /* ZstdShim.c in Sources */ = {isa = PBXBuildFile; fileRef = 111111111111111111111017 /* ZstdShim.c */; };
+		111111111111111111111112 /* ZstdDecLib.c in Sources */ = {isa = PBXBuildFile; fileRef = 111111111111111111111019 /* ZstdDecLib.c */; };
 		111111111111111111111110 /* libbz2.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 111111111111111111111016 /* libbz2.tbd */; };
 /* End PBXBuildFile section */
 
@@ -34,6 +36,9 @@
 		111111111111111111111013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		111111111111111111111014 /* Bzip2Shim.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Bzip2Shim.c; sourceTree = "<group>"; };
 		111111111111111111111015 /* Bzip2Shim.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bzip2Shim.h; sourceTree = "<group>"; };
+		111111111111111111111017 /* ZstdShim.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ZstdShim.c; sourceTree = "<group>"; };
+		111111111111111111111018 /* ZstdShim.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ZstdShim.h; sourceTree = "<group>"; };
+		111111111111111111111019 /* ZstdDecLib.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ZstdDecLib.c; sourceTree = "<group>"; };
 		111111111111111111111016 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -74,6 +79,9 @@
 				111111111111111111111013 /* Assets.xcassets */,
 				111111111111111111111014 /* Bzip2Shim.c */,
 				111111111111111111111015 /* Bzip2Shim.h */,
+				111111111111111111111017 /* ZstdShim.c */,
+				111111111111111111111018 /* ZstdShim.h */,
+				111111111111111111111019 /* ZstdDecLib.c */,
 			);
 			path = DylibDebPacker;
 			sourceTree = "<group>";
@@ -171,6 +179,8 @@
 				111111111111111111111105 /* Views.swift in Sources */,
 				111111111111111111111106 /* GzipShim.c in Sources */,
 				111111111111111111111109 /* Bzip2Shim.c in Sources */,
+				111111111111111111111111 /* ZstdShim.c in Sources */,
+				111111111111111111111112 /* ZstdDecLib.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
