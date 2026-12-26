@@ -376,7 +376,8 @@ enum DebExtractor {
                 return ExtractedDylib(
                     name: name,
                     data: file.data,
-                    filter: plistsByBaseName[baseName].flatMap(InjectionFilterParser.parse)
+                    filter: plistsByBaseName[baseName].flatMap(InjectionFilterParser.parse),
+                    plistData: plistsByBaseName[baseName]
                 )
             }
         guard !dylibs.isEmpty else { throw AppError.noDylibsFound }
