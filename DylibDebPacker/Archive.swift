@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 
 enum GzipCodec {
@@ -37,6 +38,62 @@ enum Bzip2Codec {
     }
 }
 
+enum ZstdCodec {
+    static func decompress(_ data: Data) throws -> Data {
+        try data.withUnsafeBytes { input in
+            var output: UnsafeMutablePointer<UInt8>?
+            var outputLen = 0
+            let result = zstd_decompress(input.bindMemory(to: UInt8.self).baseAddress, data.count, &output, &outputLen)
+            guard result == 0, let output else { throw AppError.unsupportedArchive("zstd 解压失败：\(result)") }
+            defer { zstd_free(output) }
+            return Data(bytes: output, count: outputLen)
+        }
+    }
+}
+
+enum XzCodec {
+    /// Apple Compression framework 的 LZMA 解的是 xz 容器（fd 37 7a 58 5a 00）。
+    static func decompress(_ data: Data) throws -> Data {
+        var offset = 0
+        let filter = try InputFilter(.decompress, using: .lzma) { length -> Data? in
+            guard offset < data.count else { return nil }
+            let end = min(offset + length, data.count)
+            defer { offset = end }
+            return data.subdata(in: offset..<end)
+        }
+        var output = Data()
+        while let chunk = try filter.readData(ofLength: 1 << 20), !chunk.isEmpty {
+            output.append(chunk)
+        }
+        guard !output.isEmpty else { throw AppError.unsupportedArchive("xz 解压失败") }
+        return output
+    }
+}
+
+/// 按魔数（其次后缀）分发解压，deb 的 data.tar.* 和源的 Packages.* 共用。
+enum PayloadCodec {
+    static func decompress(_ data: Data, name: String) throws -> Data {
+        let bytes = [UInt8](data.prefix(6))
+        let lower = name.lowercased()
+        if bytes.starts(with: [0x1F, 0x8B]) || lower.hasSuffix(".gz") {
+            return try GzipCodec.decompress(data)
+        }
+        if bytes.starts(with: [0x42, 0x5A, 0x68]) || lower.hasSuffix(".bz2") {
+            return try Bzip2Codec.decompress(data)
+        }
+        if bytes.starts(with: [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00]) || lower.hasSuffix(".xz") || lower.hasSuffix(".lzma") {
+            return try XzCodec.decompress(data)
+        }
+        let isZstdMagic = bytes.starts(with: [0x28, 0xB5, 0x2F, 0xFD])
+        let isSkippableFrame = bytes.count >= 4 && (0x50...0x5F).contains(bytes[0])
+            && bytes[1] == 0x2A && bytes[2] == 0x4D && bytes[3] == 0x18
+        if isZstdMagic || isSkippableFrame || lower.hasSuffix(".zst") {
+            return try ZstdCodec.decompress(data)
+        }
+        return data
+    }
+}
+
 struct ArEntry {
     let name: String
     let data: Data
@@ -50,6 +107,7 @@ enum ArArchive {
 
         var offset = 8
         var entries: [ArEntry] = []
+        var stringTable: Data?
         while offset + 60 <= data.count {
             let header = data.subdata(in: offset..<(offset + 60))
             guard let headerString = String(data: header, encoding: .ascii) else { break }
@@ -59,7 +117,22 @@ enum ArArchive {
             var name = rawName
             if name.hasSuffix("/") { name.removeLast() }
             let bodyStart = offset + 60
-            let body = data.subdata(in: bodyStart..<(bodyStart + size))
+            var body = data.subdata(in: bodyStart..<(bodyStart + size))
+            if name.hasPrefix("#1/"), let nameLength = Int(name.dropFirst(3)), nameLength <= body.count {
+                name = String(data: body.prefix(nameLength), encoding: .utf8) ?? name
+                body = body.subdata(in: nameLength..<body.count)
+            } else if name == "//" {
+                stringTable = body
+                offset = bodyStart + size + (size % 2)
+                continue
+            } else if name.hasPrefix("/"), let tableOffset = Int(name.dropFirst()),
+                      let stringTable, tableOffset < stringTable.count {
+                let tail = stringTable.subdata(in: tableOffset..<stringTable.count)
+                let end = tail.firstIndex(of: 0x0A) ?? tail.endIndex
+                var resolved = String(data: tail[..<end], encoding: .utf8) ?? name
+                if resolved.hasSuffix("/") { resolved.removeLast() }
+                name = resolved
+            }
             entries.append(ArEntry(name: name, data: body))
             offset = bodyStart + size + (size % 2)
         }
@@ -119,17 +192,30 @@ enum TarArchive {
     static func files(from data: Data) -> [(path: String, data: Data)] {
         var offset = 0
         var files: [(String, Data)] = []
+        var pendingName: String?
         while offset + 512 <= data.count {
             let block = data.subdata(in: offset..<(offset + 512))
             if block.allSatisfy({ $0 == 0 }) { break }
             let name = ascii(block, 0, 100)
             let prefix = ascii(block, 345, 155)
-            let fullName = [prefix, name].filter { !$0.isEmpty }.joined(separator: "/")
+            var fullName = [prefix, name].filter { !$0.isEmpty }.joined(separator: "/")
+            if let pendingName { fullName = pendingName; pendingName = nil }
             let size = Int(octal(block, 124, 12))
             let typeflag = block[156]
             offset += 512
-            if size > 0, offset + size <= data.count, typeflag != 53 {
-                files.append((fullName, data.subdata(in: offset..<(offset + size))))
+            if size > 0, offset + size <= data.count {
+                let body = data.subdata(in: offset..<(offset + size))
+                if typeflag == 76 { // GNU longname 'L'
+                    pendingName = String(data: body.prefix { $0 != 0 }, encoding: .utf8)
+                } else if typeflag == 120 { // pax 'x'
+                    if let text = String(data: body, encoding: .utf8),
+                       let range = text.range(of: " path=") {
+                        let rest = text[range.upperBound...]
+                        pendingName = String(rest.prefix { $0 != "\n" })
+                    }
+                } else if typeflag != 53 {
+                    files.append((fullName, body))
+                }
             }
             offset += size + padding(for: size)
         }
@@ -263,16 +349,13 @@ enum DebExtractor {
     static func extractDylibs(from data: Data) throws -> [ExtractedDylib] {
         let entries = try ArArchive.read(data)
         guard let payload = entries.first(where: {
-            let name = $0.name.lowercased()
-            return name == "data.tar.gz" || name == "data.tar"
+            $0.name.lowercased().hasPrefix("data.tar")
         }) else {
             let names = entries.map(\.name).joined(separator: ", ")
-            if names.lowercased().contains("data.tar.xz") { throw AppError.unsupportedArchive("data.tar.xz") }
-            if names.lowercased().contains("data.tar.zst") { throw AppError.unsupportedArchive("data.tar.zst") }
-            throw AppError.missingPayload
+            throw AppError.unsupportedArchive("deb 里没有 data.tar，成员有：\(names)")
         }
 
-        let tarData = payload.name.lowercased().hasSuffix(".gz") ? try GzipCodec.decompress(payload.data) : payload.data
+        let tarData = try PayloadCodec.decompress(payload.data, name: payload.name)
         let files = TarArchive.files(from: tarData)
         let plistsByBaseName = Dictionary(
             files
