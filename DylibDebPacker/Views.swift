@@ -582,7 +582,7 @@ struct PluginEditorRow: View {
                 Button {
                     onExport(true)
                 } label: {
-                    Label("导出 dylib+plist", systemImage: "doc.on.doc")
+                    Label("导出 dylib+plist", systemImage: "square.and.arrow.up")
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, minHeight: 28)
                 }
