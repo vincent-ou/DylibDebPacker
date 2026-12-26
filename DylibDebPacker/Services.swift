@@ -425,36 +425,18 @@ enum RepoClient {
     static func fetchPackages(from source: RepoSource) async throws -> [RepoPackage] {
         guard let baseURL = URL(string: source.url.ensureTrailingSlash()) else { throw AppError.invalidURL }
         let packageLists = candidatePackagePaths(baseURL: baseURL)
-        var sawUnsupportedArchive = false
 
         for path in packageLists {
             let url = URL(string: path, relativeTo: baseURL)?.absoluteURL ?? baseURL.appendingPathComponent(path)
             guard let data = try? await fetch(url), !data.isEmpty else { continue }
 
-            if path.hasSuffix(".xz") || path.hasSuffix(".zst") {
-                sawUnsupportedArchive = true
-                continue
-            }
-
-            let textData: Data
-            if path.hasSuffix(".gz") {
-                guard let decompressed = try? GzipCodec.decompress(data) else { continue }
-                textData = decompressed
-            } else if path.hasSuffix(".bz2") {
-                guard let decompressed = try? Bzip2Codec.decompress(data) else { continue }
-                textData = decompressed
-            } else {
-                textData = data
-            }
+            guard let textData = try? PayloadCodec.decompress(data, name: path) else { continue }
             if let text = String(data: textData, encoding: .utf8) {
                 let packages = parsePackages(text, source: source)
                 if !packages.isEmpty { return packages }
             }
         }
 
-        if sawUnsupportedArchive {
-            throw AppError.sourceUnavailable("找到 Packages.xz/zst，但当前版本暂不支持这些压缩格式")
-        }
         throw AppError.sourceUnavailable("没有找到可解析的 Packages 索引")
     }
 
