@@ -570,25 +570,34 @@ struct PluginEditorRow: View {
                 .autocorrectionDisabled()
                 .font(.system(.body, design: .monospaced))
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button {
                     onExport(false)
                 } label: {
-                    Label("导出 dylib", systemImage: "square.and.arrow.up")
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 28)
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.up")
+                        Text("导出 dylib")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 24)
                 }
                 .buttonStyle(.bordered)
                 Button {
                     onExport(true)
                 } label: {
-                    Label("导出 dylib+plist", systemImage: "square.and.arrow.up")
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: 28)
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.and.arrow.up")
+                        Text("导出+plist")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 24)
                 }
                 .buttonStyle(.bordered)
             }
-            .font(.subheadline)
+            .font(.footnote)
+            .controlSize(.small)
         }
         .padding(.vertical, 5)
     }
