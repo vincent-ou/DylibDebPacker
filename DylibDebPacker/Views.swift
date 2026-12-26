@@ -254,6 +254,7 @@ struct LibraryView: View {
     @State private var showingDocumentPicker = false
     @State private var selectedDeb: LocalDebPackage?
     @State private var pluginDeleteIDs: Set<UUID> = []
+    @State private var shareItems: ShareItems?
 
     var body: some View {
         NavigationView {
@@ -350,7 +351,10 @@ struct LibraryView: View {
                                 .buttonStyle(.borderless)
                                 .padding(.top, 8)
 
-                                PluginEditorRow(plugin: $plugin)
+                                PluginEditorRow(plugin: $plugin) { includePlist in
+                                    let urls = store.exportURLs(for: plugin, includePlist: includePlist)
+                                    if !urls.isEmpty { shareItems = ShareItems(urls: urls) }
+                                }
                                     .onChange(of: plugin) { next in
                                         store.update(plugin: next)
                                     }
@@ -372,6 +376,9 @@ struct LibraryView: View {
             }
             .sheet(item: $selectedDeb) { deb in
                 DebContentsView(deb: deb)
+            }
+            .sheet(item: $shareItems) { items in
+                ShareSheet(items: items.urls)
             }
         }
     }
@@ -529,8 +536,14 @@ struct DylibDocumentPicker: UIViewControllerRepresentable {
     }
 }
 
+struct ShareItems: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+}
+
 struct PluginEditorRow: View {
     @Binding var plugin: PluginFile
+    var onExport: (Bool) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -556,6 +569,22 @@ struct PluginEditorRow: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .font(.system(.body, design: .monospaced))
+
+            HStack(spacing: 12) {
+                Button {
+                    onExport(false)
+                } label: {
+                    Label("导出 dylib", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
+                Button {
+                    onExport(true)
+                } label: {
+                    Label("导出 dylib + plist", systemImage: "doc.on.doc")
+                }
+                .buttonStyle(.bordered)
+            }
+            .font(.subheadline)
         }
         .padding(.vertical, 5)
     }
