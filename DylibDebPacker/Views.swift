@@ -570,15 +570,15 @@ struct PluginEditorRow: View {
                 .autocorrectionDisabled()
                 .font(.system(.body, design: .monospaced))
 
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Button {
                     onExport(false)
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         Image(systemName: "square.and.arrow.up")
                         Text("导出 dylib")
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(0.6)
                     }
                     .frame(maxWidth: .infinity, minHeight: 24)
                 }
@@ -586,11 +586,11 @@ struct PluginEditorRow: View {
                 Button {
                     onExport(true)
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         Image(systemName: "square.and.arrow.up")
-                        Text("导出+plist")
+                        Text("导出 dylib+plist")
                             .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                            .minimumScaleFactor(0.6)
                     }
                     .frame(maxWidth: .infinity, minHeight: 24)
                 }
