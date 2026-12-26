@@ -580,7 +580,7 @@ struct PluginEditorRow: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 24)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .center)
                 }
                 .buttonStyle(.bordered)
                 Button {
@@ -592,7 +592,7 @@ struct PluginEditorRow: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 24)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .center)
                 }
                 .buttonStyle(.bordered)
             }
